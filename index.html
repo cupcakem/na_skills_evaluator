@@ -232,6 +232,8 @@
           <input id="formNumIn" placeholder="e.g. 4" type="text" inputmode="numeric" autocomplete="off" style="width:100%;padding:10px 12px;border-radius:var(--radius);border:1.5px solid #e0e0e0;font-size:18px;font-weight:700;box-sizing:border-box">
         </div>
       </div>
+      <button type="button" id="btnRandomForm" style="width:100%;padding:11px 4px;border-radius:var(--radius);border:1.5px solid #0E7A63;font-size:15px;font-weight:600;cursor:pointer;background:#fff;color:#0E7A63;margin-bottom:4px">&#127922; Random form # (1&ndash;34)</button>
+      <div id="randomFormNote" style="font-size:12px;color:#616161;text-align:center;margin-bottom:10px"></div>
       <div style="background:#f5f5f5;border-radius:var(--radius);padding:8px 12px;margin-bottom:10px;font-size:13px;color:#616161">
         Pseudonym: <strong id="pseudonymPreview" style="color:var(--teal);font-size:15px;letter-spacing:1px">—</strong>
       </div>
@@ -913,7 +915,44 @@ function updatePseudonymPreview(){
   else if(initials){ preview.textContent=initials+'-?'; }
   else{ preview.textContent='—'; }
 }
+/* ── Random form number: 1-34, no repeats within 24 hours ── */
+var DRAW_KEY='na_form_draws';
+var DRAW_MAX=34;
+var DRAW_WINDOW=24*60*60*1000;
+var drawMemory=[];
+function recentDraws(){
+  var list=drawMemory;
+  try{var saved=JSON.parse(localStorage.getItem(DRAW_KEY));if(Array.isArray(saved))list=saved;}catch(e){}
+  var now=Date.now();
+  return list.filter(function(d){return d&&now-d.t<DRAW_WINDOW;});
+}
+function rememberFormNum(n){
+  if(!(n>=1&&n<=DRAW_MAX))return;
+  var list=recentDraws().filter(function(d){return d.n!==n;});
+  list.push({n:n,t:Date.now()});
+  drawMemory=list;
+  try{localStorage.setItem(DRAW_KEY,JSON.stringify(list));}catch(e){}
+}
+function updateRandomFormNote(){
+  var used=recentDraws().map(function(d){return d.n;}).sort(function(a,b){return a-b;});
+  document.getElementById('randomFormNote').textContent=used.length?'Used in last 24 hours: '+used.join(', '):'No numbers used in last 24 hours';
+}
+function pickRandomForm(){
+  var used=recentDraws().map(function(d){return d.n;});
+  var open=[];
+  for(var n=1;n<=DRAW_MAX;n++){if(used.indexOf(n)===-1)open.push(n);}
+  if(!open.length){
+    document.getElementById('randomFormNote').textContent='All 34 numbers used in the last 24 hours. Type one in.';
+    return;
+  }
+  var pick=open[Math.floor(Math.random()*open.length)];
+  document.getElementById('formNumIn').value=String(pick);
+  rememberFormNum(pick);
+  updatePseudonymPreview();
+  updateRandomFormNote();
+}
 function showAddStudent(){
+  updateRandomFormNote();
   document.getElementById('initialsIn').value='';
   document.getElementById('formNumIn').value='';
   document.getElementById('pseudonymPreview').textContent='—';
@@ -928,6 +967,7 @@ function addStudent(){
   var formNum=(document.getElementById('formNumIn').value||'').replace(/[^0-9]/g,'').slice(0,2);
   if(!initials||!formNum)return;
   var name=initials+'-'+formNum;
+  rememberFormNum(parseInt(formNum,10));
   var date=document.getElementById('examDate').value||todayISO();
   var attempt=null;
   var attBtns=document.querySelectorAll('.att-btn');
@@ -1575,6 +1615,7 @@ function timerBeep(count){
 
 /* ── Wire all static buttons once on load ── */
 document.getElementById('btnAddStudent').addEventListener('click', showAddStudent);
+document.getElementById('btnRandomForm').addEventListener('click', pickRandomForm);
 document.getElementById('btnShowSummary').addEventListener('click', showSummary);
 document.getElementById('btnAddCancel').addEventListener('click', closeSheet);
 document.getElementById('btnAddConfirm').addEventListener('click', addStudent);
